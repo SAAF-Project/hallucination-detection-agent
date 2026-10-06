@@ -2,8 +2,8 @@
 
 A post-processing skill that validates AI-generated audit findings against a regulatory knowledge base, flagging unsupported or hallucinated claims before they enter the audit dossier.
 
-Parent plan: [llm-hallucination-detection-agent.md](../../../../plans/hackathon-3/llm-hallucination-detection-agent.md)
-Execution plan: [table-9-execution-plan.md](../../../../plans/hackathon-3/table-9-execution-plan.md)
+Parent plan: [llm-hallucination-detection-agent.md](https://github.com/SAAF-Project/SAAF-Project/blob/main/plans/hackathon-3/llm-hallucination-detection-agent.md)
+Execution plan: [table-9-execution-plan.md](https://github.com/SAAF-Project/SAAF-Project/blob/main/plans/hackathon-3/table-9-execution-plan.md)
 
 ## Pipeline
 
@@ -82,7 +82,7 @@ Total: **2 API calls per finding**, regardless of claim count (D3).
 | D4 | Documentation-first; prompts as markdown files | Track mandate. Every commit is a handoff to another SAAF org. |
 | D7 | BYOK — zero keys committed, env var only | OWASP A02. Enforced in `claude_client.get_api_key()`. |
 
-Full rationale in [table-9-execution-plan.md §0.2](../../../../plans/hackathon-3/table-9-execution-plan.md).
+Full rationale in [table-9-execution-plan.md §0.2](https://github.com/SAAF-Project/SAAF-Project/blob/main/plans/hackathon-3/table-9-execution-plan.md).
 
 ## Running
 

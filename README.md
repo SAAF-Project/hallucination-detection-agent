@@ -75,8 +75,8 @@ tools/scripts/track-5/
 
 ## Related plans
 
-- [plans/hackathon-3/table-9-execution-plan.md](../../../plans/hackathon-3/table-9-execution-plan.md) — execution plan for Hackathon 3 Table 9.
-- [plans/hackathon-3/llm-hallucination-detection-agent.md](../../../plans/hackathon-3/llm-hallucination-detection-agent.md) — parent plan (architecture + prompts).
+- [plans/hackathon-3/table-9-execution-plan.md](https://github.com/SAAF-Project/SAAF-Project/blob/main/plans/hackathon-3/table-9-execution-plan.md) — execution plan for Hackathon 3 Table 9.
+- [plans/hackathon-3/llm-hallucination-detection-agent.md](https://github.com/SAAF-Project/SAAF-Project/blob/main/plans/hackathon-3/llm-hallucination-detection-agent.md) — parent plan (architecture + prompts).
 
 ## Troubleshooting
 
