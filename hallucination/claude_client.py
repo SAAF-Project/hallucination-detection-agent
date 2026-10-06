@@ -26,9 +26,14 @@ import anthropic
 MODEL_EXTRACTOR = "claude-haiku-4-5"
 MODEL_VERIFIER = "claude-sonnet-4-6"
 
-# Repo root — used to resolve prompt paths.
-# Layout:  <repo_root>/tools/scripts/track-5/hallucination/claude_client.py
-REPO_ROOT = Path(__file__).resolve().parents[4]
+# Repo root — used to resolve prompt paths and the log location.
+# Layout since the move to its own repository (October 2026):
+#   <repo_root>/hallucination/claude_client.py
+#   <repo_root>/prompts/audit-use-cases/*.md   (copies of the SAAF shared prompts)
+#   <repo_root>/outputs/logs/hallucination-checks.jsonl
+# Before the move the root was four folders up (tools/scripts/track-5/hallucination);
+# in its own repo that resolved to /Users. Override with HALLUCINATION_REPO_ROOT.
+REPO_ROOT = Path(os.environ.get("HALLUCINATION_REPO_ROOT") or Path(__file__).resolve().parents[1])
 
 
 def get_api_key() -> str:
@@ -45,7 +50,7 @@ def get_api_key() -> str:
     if not key or key.startswith("sk-ant-PLACEHOLDER"):
         raise EnvironmentError(
             "ANTHROPIC_API_KEY not set (or still the placeholder value).\n"
-            "See tools/scripts/track-5/README.md for setup.\n"
+            "See README.md (API Key Setup) for setup.\n"
             "This tool does not ship with a key — bring your own."
         )
     return key
