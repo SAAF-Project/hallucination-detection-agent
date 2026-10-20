@@ -65,9 +65,9 @@ The agent is a post-processing check for AI-generated audit findings. It takes o
 
 ## 5. Coverage gaps
 
-- **The extractor over-flags operational facts.** Numbers and dates about a specific company ("47 critical findings", "monthly Qualys scan") are marked verifiable and come back UNVERIFIED, so clean findings score MEDIUM instead of LOW. Logged as P0 on 21 April 2026; not yet fixed. Limitation, stated honestly: a MEDIUM today may mean "operational facts not in the regulatory corpus", not "suspect finding".
+- **The extractor over-flags operational facts.** Numbers and dates about a specific company ("47 critical findings", "monthly Qualys scan") are marked verifiable and come back UNVERIFIED, so clean findings score MEDIUM instead of LOW. Logged as P0 on 21 April 2026. Extractor prompt v1.1 (October 2026) marks such numbers and dates verifiable only when the finding attributes them to a named standard, regulation, framework or policy, but no live run has confirmed the fix yet: F-0003 to F-0005 are expected to score LOW once verified. Until that run, stated honestly: a MEDIUM may mean "operational facts not in the regulatory corpus", not "suspect finding".
 - **The knowledge base is ten hand-written markdown files.** Verdicts are only as good as that corpus. The ChromaDB path exists in code but has never been run against a live instance.
-- **No automated tests.** The pure-Python aggregator and file reader have no test suite; the seeded sample findings are the only check, and they are run by hand.
+- **Automated tests cover only the steps that need no API key.** `tests/` holds 19 pytest tests for the aggregator's risk rules, finding I/O, the repository layout and key handling; all pass (20 October 2026, `python -m pytest`). They run by hand, not in CI. The extractor, verifier and retrieval steps call the model and have no automated test; the seeded sample findings, run by hand, are still the only check on them.
 - **Only regulatory claims are checked.** Internal policies, workpaper references and system names are skipped by design; the agent says nothing about them.
 - **Repository hygiene.** The lessons-learned document's team-roles section is empty; the agent moved to its own repository in October 2026 and the removal PR in SAAF-Project must list the files moved.
 - **Cost and latency are not logged.** Token counts per run were planned (P2) and are not written to the log.
@@ -82,7 +82,7 @@ The agent is a post-processing check for AI-generated audit findings. It takes o
 | CO-4, one log line per run | ☑ | `outputs/logs/hallucination-checks.jsonl` after the April run |
 | CO-5, key from environment only | ☑ | `claude_client.get_api_key()` fails fast; `.env` gitignored (decision D7) |
 | CO-1, SUPPORTED only from context | ☐ | Needs a test with a true claim and an empty context |
-| CO-5, zero keys in tracked files | ☐ | Needs a `git grep` in CI |
+| CO-5, zero keys in tracked files | ☐ | `tests/test_layout.py` scans the working tree for key-shaped strings and passes locally; needs to run in CI |
 | CO-5, single outbound host | ☐ | Needs a network trace in CI |
 
 ## 7. Observability
