@@ -49,7 +49,7 @@ Execution plan: [table-9-execution-plan.md](https://github.com/SAAF-Project/SAAF
                 + outputs/logs/hallucination-checks.jsonl (appended)
 ```
 
-Total: **2 API calls per finding**, regardless of claim count (D3).
+Typical successful path: one extraction request and one batched verification request. Verification is skipped when there are no verifiable claims or no retrieved context. SDK retries may add attempts; D3 is an architectural intent, not a measured cost cap.
 
 ## Claim types (extractor output)
 
@@ -87,11 +87,13 @@ Full rationale in [table-9-execution-plan.md §0.2](https://github.com/SAAF-Proj
 ## Running
 
 ```bash
-cd tools/scripts/track-5
-cp .env.example .env       # edit .env, paste your Anthropic key
-pip install -r requirements.txt
-python -m hallucination dummy_data/sample_findings/F-0001.json
+# From the repository root
+python -m pip install -r requirements.txt
+export ANTHROPIC_API_KEY=your-own-key
+python -m hallucination hallucination/dummy_data/sample_findings/F-0001.json
 ```
+
+The process reads the exported environment variable; it does not load `.env`. This command uses the hosted provider.
 
 Expected output: `F-0001_checked.json` next to the input (original + `hallucination_check` field) and a new line in `outputs/logs/hallucination-checks.jsonl`.
 

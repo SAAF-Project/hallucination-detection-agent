@@ -1,0 +1,5 @@
+# Versions used for the offline test environment; runtime requirements remain separate.
+-r requirements.txt
+anthropic==0.97.0
+python-dotenv==1.2.1
+pytest==8.4.2

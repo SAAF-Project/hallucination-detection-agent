@@ -24,7 +24,7 @@ export ANTHROPIC_API_KEY=...      # see API Key Setup
 python -m hallucination hallucination/dummy_data/sample_findings/F-0001.json
 ```
 
-> TODO(owner): the code reads `ANTHROPIC_API_KEY` from the environment only. No module loads `.env` (`python-dotenv` is in `requirements.txt` but is not imported), so Option A below only works if the variables are exported. Fix the loader or the instructions.
+The command uses the hosted Anthropic API and may incur provider charges. Use the synthetic sample first and review the data boundary below before supplying other findings.
 
 ## API Key Setup
 
@@ -32,18 +32,13 @@ python -m hallucination hallucination/dummy_data/sample_findings/F-0001.json
 
 The code reads `ANTHROPIC_API_KEY` from the environment. If missing, it fails fast with a clear error.
 
-Two ways to set it:
+Set it in the environment of the process that runs the agent, for example through your approved secrets manager. For a local terminal session:
 
-**Option A — `.env` file (recommended for local dev):**
-1. `cp .env.example .env`
-2. Edit `.env`, replace the placeholder with your real key (`sk-ant-...`).
-3. The file is already in `.gitignore` — it will never be committed.
-
-**Option B — shell environment variable:**
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY='your-own-key'
 ```
-Add to `~/.zshrc` or `~/.bashrc` to persist across sessions.
+
+A `.env` file is **not loaded by this code**. `.env.example` documents the variable name only; copying it to `.env` does not configure the process. The ignore rules reduce accidental staging but do not prevent a forced commit. Never put a real key in tracked files or command examples shared with others.
 
 ### Get a key
 
@@ -56,7 +51,7 @@ You (the adopting org) must supply your own `ANTHROPIC_API_KEY` via your secrets
 ## Folder layout
 
 ```
-tools/scripts/track-5/
+hallucination-detection-agent/
 ├── README.md                       This file
 ├── requirements.txt
 ├── .env.example                    Placeholder env file (safe to commit)
@@ -92,22 +87,31 @@ tools/scripts/track-5/
 
 ## Model & data residency
 
-- **Models:** two Claude calls per finding through the Anthropic API: one for claim extraction and one for batched verification. The model ids are set in `hallucination/claude_client.py` (`MODEL_EXTRACTOR`, `MODEL_VERIFIER`); see `hallucination/README.md`.
-- **Data sent:** the finding text and the claims extracted from it, plus the retrieved regulatory snippets, go to Anthropic under your own API key. The regulatory corpus and the log stay local.
+- **Models:** claim extraction uses one Anthropic request. Batched verification adds a request only when verifiable claims and non-empty retrieved context exist; SDK retries can add attempts. This is not a fixed two-request or cost guarantee. The model ids are set in `hallucination/claude_client.py` (`MODEL_EXTRACTOR`, `MODEL_VERIFIER`); see `hallucination/README.md`.
+- **Data sent:** the finding text and the claims extracted from it, plus the retrieved regulatory snippets, go to Anthropic under your own API key. The bundled markdown corpus and JSONL log are local. If `RAG_BACKEND=chromadb`, the retrieval query is also sent to `CHROMADB_HOST` / `CHROMADB_PORT` (defaults: localhost / 8000); failures fall back to the bundled markdown corpus.
 - TODO(owner): state the hosting region of the model calls, and whether an EU-hosted or local model option is supported or planned.
 
 ## Limitations & human-review gate
 
-- The tool is a second pair of eyes, not a gate. A HIGH result is a warning: the finding is never blocked or changed, and the auditor decides (`AUDIT-CRITERIA.md`, CO-3).
+- The tool is a second pair of eyes, not a gate. A HIGH result is a warning: the original finding fields are preserved and a `hallucination_check` annotation is added; the auditor decides (`AUDIT-CRITERIA.md`, CO-3).
 - Verdicts are only as good as the regulatory corpus: ten hand-written markdown files in `hallucination/dummy_data/mini_rag_corpus/`.
 - Only regulatory claims are checked. Internal policies, workpaper references and system names are skipped.
 - Clean findings can score MEDIUM because operational facts are not in the corpus. See `AUDIT-CRITERIA.md` section 5 for all known gaps.
 
 ## Guardrails
 
-The pipeline makes Anthropic API calls and reads and writes local files. It runs no shell commands: no command prohibited by SAAF's `regulatory/guardrails/allowed-commands.md` (`rm`, `sudo`, `curl`, `wget`, `ssh`, `scp`, `chmod`, `chown`, `cron`, runtime `pip install`) appears in `hallucination/`. Dependencies are installed once, before use.
+The application code calls the Anthropic SDK, optionally connects to a configured ChromaDB server, and reads/writes local files. No shell-execution entry point is present in the current `hallucination/` modules. This source observation is not a sandbox or a proof about every dependency or network request. Dependencies are installed before running the agent.
 
 ## Maintainer and licence
 
-- **Maintainer(s):** Jim / furyknl (see `AUDIT-CRITERIA.md`). TODO(owner): add a contact channel if one should be public.
-- **Licence:** TODO(owner): licence to be decided by Stichting SAAF.
+- **Recorded contributor:** Jim / furyknl, as named in `AUDIT-CRITERIA.md`. Operational ownership and a contact channel still need confirmation; this document does not assign either.
+- **Licence:** no `LICENSE` file is present in this revision. The repository does not yet record an agreed licence decision.
+
+## Offline checks
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+
+These synthetic tests cover finding I/O, deterministic scoring, repository paths, missing-key handling and verification without usable evidence. PR CI runs them with no provider credentials on Python 3.10 and 3.12. They do not validate model accuracy, provider availability, data residency or the optional ChromaDB integration. Live evaluations remain separate.
