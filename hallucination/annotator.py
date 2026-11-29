@@ -9,6 +9,7 @@ Runs the full pipeline on one finding:
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,6 +39,8 @@ def check_finding(finding: dict[str, Any]) -> dict[str, Any]:
         EnvironmentError: If ANTHROPIC_API_KEY is missing.
         anthropic.APIError: Propagated from SDK.
     """
+    if "hallucination_check" in finding:
+        raise ValueError("Finding already has a check; preserve it and use the original input for another run.")
     text = finding_text(finding)
     claims = extract_claims(text)
 
@@ -47,17 +50,19 @@ def check_finding(finding: dict[str, Any]) -> dict[str, Any]:
     verdicts = verify_claims(claims, rag_context)
     assessment = aggregate(verdicts)
 
-    finding["hallucination_check"] = {
+    annotated = copy.deepcopy(finding)
+    annotated["hallucination_check"] = {
         "run_at": _utc_now_iso(),
         "model": MODEL_VERIFIER,
         "claims_checked": len(claims),
         "claims_verifiable": sum(1 for c in claims if c["verifiable"]),
+        "verdicts": verdicts,
         "rag_backend": "chromadb" if _rag_backend_is_chromadb() else "markdown",
         **assessment,
     }
 
-    _append_log(str(finding.get("id", "unknown")), finding["hallucination_check"], len(claims))
-    return finding
+    _append_log(str(finding.get("id", "unknown")), annotated["hallucination_check"], len(claims))
+    return annotated
 
 
 def _append_log(finding_id: str, check: dict[str, Any], claims_total: int) -> None:
@@ -70,6 +75,8 @@ def _append_log(finding_id: str, check: dict[str, Any], claims_total: int) -> No
         "overall_risk": check["overall_risk"],
         "blocked": check["blocked"],
         "warning": check["warning"],
+        "model": check["model"],
+        "verdicts": check["verdicts"],
     }
     with LOG_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")

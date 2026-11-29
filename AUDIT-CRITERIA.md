@@ -8,11 +8,11 @@
 |---|---|
 | **Agent** | Hallucination Detection Agent (SAAF Track 5, Table 9) |
 | **Repository** | https://github.com/SAAF-Project/hallucination-detection-agent (moved from `SAAF-Project/SAAF-Project/tools/scripts/track-5/`) |
-| **Maintainer(s)** | Jim / furyknl |
-| **Last reviewed** | 2026-10-06 |
+| **Recorded contributor** | Jim / furyknl; accepted operational ownership remains unconfirmed |
+| **Last reviewed** | 2026-11-29 (offline contract review; live model evaluation not repeated) |
 | **Status** | Draft |
 | **Sources used to draft this document** | `tools/scripts/track-5/hallucination/README.md`; `docs/lessons-learned/track-5-hackathon-3.md`; `prompts/audit-use-cases/hallucination-claim-{extractor,verifier}.md`; the live run of 21 April 2026 on five sample findings |
-| **Makes model calls at runtime?** | Yes: two Claude calls per finding (Haiku for claim extraction, Sonnet for batched verification). AI-specific frameworks therefore apply. |
+| **Makes model calls at runtime?** | Yes: extraction plus optional batched verification; empty context/non-verifiable claims skip verification. SDK retries may add attempts; no fixed request/cost bound is claimed. |
 
 ## 1. What the agent does
 
@@ -57,17 +57,17 @@ The agent is a post-processing check for AI-generated audit findings. It takes o
 
 | A correct output MUST contain | The agent must NEVER |
 |---|---|
-| ✓ The original finding, byte for byte, plus one `hallucination_check` object | ✕ Mark a claim SUPPORTED from the model's own knowledge |
+| ✓ Original finding field values unchanged, plus one `hallucination_check` object; original file bytes preserved | ✕ Mark a claim SUPPORTED from the model's own knowledge |
 | ✓ One verdict per extracted claim, in input order, each with confidence and a reason citing context | ✕ Block, delete or rewrite a finding |
 | ✓ `overall_risk` in {LOW, MEDIUM, HIGH} derived by the fixed rules in `aggregator.py`, not by the model | ✕ Return HIGH for a clean finding (F-0003 to F-0005) |
 | ✓ A log line per check | ✕ Read a key from a file in the repository or print it |
-| ✓ Findings conforming to `outputs/schemas/finding-schema.json` | ✕ Send finding text to any host other than the configured model provider |
+| ✓ Finding object with the five required non-empty string fields; full shared schema validation remains open | ✕ Send finding text to any host other than the configured model provider |
 
 ## 5. Coverage gaps
 
 - **The extractor over-flags operational facts.** Numbers and dates about a specific company ("47 critical findings", "monthly Qualys scan") are marked verifiable and come back UNVERIFIED, so clean findings score MEDIUM instead of LOW. Logged as P0 on 21 April 2026. Extractor prompt v1.1 (October 2026) marks such numbers and dates verifiable only when the finding attributes them to a named standard, regulation, framework or policy, but no live run has confirmed the fix yet: F-0003 to F-0005 are expected to score LOW once verified. Until that run, stated honestly: a MEDIUM may mean "operational facts not in the regulatory corpus", not "suspect finding".
 - **The knowledge base is ten hand-written markdown files.** Verdicts are only as good as that corpus. The ChromaDB path exists in code but has never been run against a live instance.
-- **Automated tests cover only the steps that need no API key.** `tests/` holds 26 pytest tests for the aggregator's risk rules, finding I/O, the repository layout, key handling and the verifier's guarantees (with the model call replaced); all pass (21 October 2026, `python -m pytest`). They run by hand, not in CI. The extractor and retrieval steps, and the verifier's actual model judgements, have no automated test; the seeded sample findings, run by hand, are still the only check on them.
+- **Automated tests cover only the steps that need no API key.** The original PR #1 added verifier tests to the earlier 19 tests, making 26 pytest tests for the aggregator's risk rules, finding I/O, the repository layout, key handling and the verifier's guarantees (with the model call replaced); all pass (21 October 2026, `python -m pytest`). That historical run was manual. Current PR CI runs the combined suite and new contract tests; it still does not evaluate actual model judgements or the live ChromaDB backend. See the current evidence table below.
 - **Only regulatory claims are checked.** Internal policies, workpaper references and system names are skipped by design; the agent says nothing about them.
 - **Repository hygiene.** The lessons-learned document's team-roles section is empty; the agent moved to its own repository in October 2026 and the removal PR in SAAF-Project must list the files moved.
 - **Cost and latency are not logged.** Token counts per run were planned (P2) and are not written to the log.
@@ -82,9 +82,35 @@ The agent is a post-processing check for AI-generated audit findings. It takes o
 | CO-4, one log line per run | ☑ | `outputs/logs/hallucination-checks.jsonl` after the April run |
 | CO-5, key from environment only | ☑ | `claude_client.get_api_key()` fails fast; `.env` gitignored (decision D7) |
 | CO-1, SUPPORTED only from context | ☑ | `tests/test_verifier.py`: a true claim with empty context is UNVERIFIED and the model is never called; unknown model verdicts fall back to UNVERIFIED. Not covered: a live model given unrelated context |
-| CO-5, zero keys in tracked files | ☐ | `tests/test_layout.py` scans the working tree for key-shaped strings and passes locally; needs to run in CI |
+| CO-5, zero keys in tracked files | ☐ | `tests/test_layout.py` scans the working tree for key-shaped strings and passes locally; runs in offline PR CI; not a complete secret scanner |
 | CO-5, single outbound host | ☐ | Needs a network trace in CI |
 
 ## 7. Observability
 
-Logged today: one JSONL line per check with finding id, claims, verdicts, confidence, overall risk. Not logged: token counts, cost, latency, model version per call, retrieval hits per claim. Adding model version and retrieval hits to the log line would make every verdict re-performable; that is the first observability change to make.
+Logged now: one JSONL line per completed verification with finding id, timestamp, counts, configured verifier model label, ordered verdicts and overall risk. Output publication happens afterward; failed output writes exit nonzero. Historical logs held only counts/risk/flags and must not be treated as containing full verdict evidence. Not logged: token counts, cost, latency, model version per call, retrieval hits per claim. Adding model version and retrieval hits to the log line would make every verdict re-performable; that is the first observability change to make.
+
+
+## 8. Current revision evidence and remaining evaluation
+
+The historical April/October checkmarks above are retained as attributed
+observations, not rerun evidence for this revision. Original PR #1 and its
+complete tests are retained; see [provenance and contract](docs/finding-handoff.md).
+Existing CO IDs and deterministic risk thresholds are unchanged.
+
+| Criterion | Type | Current executable evidence | Boundary |
+|---|---|---|---|
+| CO-1 | [code] | `test_verifier.py`, `test_verifier_no_evidence.py`: empty context/non-verifiable claims skip model calls; order/count enforced | Relevant-source grounding is still [llm] not assessed on this revision |
+| CO-1 identity | [code] | `test_pipeline_contract.py`: duplicate claim text retains two verdict positions; model cannot rename a claim | Extraction itself remains model-proposed |
+| CO-2 | [code] | `test_aggregator.py`: unchanged HIGH/MEDIUM/LOW rules; LOW summaries do not claim unsupported claims were verified | Seeded live accuracy / clean-case false positives remain [llm] not assessed |
+| CO-3 | [code] | Synthetic CLI HIGH exits 0 with warning=true, blocked=false; original bytes/fields retained; existing output is refused | Consumers must interpret verdicts; no automated acceptance |
+| CO-4 | [code] | Synthetic chain logs all verdicts, configured model label and matching finding ID once after complete verification | No authenticated actor, immutable trail, concurrency or exactly-once guarantee |
+| CO-5 | [code] | Offline tests forbid sockets and missing-key tests fail before a client call | Tests do not prove a single outbound host; ChromaDB is a separately configured destination |
+| CO-1/CO-4 incomplete | [code] | Truncated provider reply, invalid/ambiguous extraction JSON and wrong verdict count reject without successful output/log | A completed but substantively wrong model reply still requires evaluation |
+
+Check/Act tasks: accept owner/licence; approve model/region/corpus and budget;
+run fixed-set provider evaluations; test actual upstream/downstream revisions;
+validate full finding schema, actual retrieval-backend provenance, retention,
+backup and replay. The current `rag_backend` label reflects configuration and
+can overstate ChromaDB use after fallback; it is not execution proof. No criteria
+or PDCA stage is marked complete merely because a file or green presence check
+exists.

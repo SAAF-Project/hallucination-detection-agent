@@ -29,6 +29,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
+    output_path = args.output or args.finding_path.with_name(
+        args.finding_path.stem + "_checked" + args.finding_path.suffix
+    )
+    if output_path.exists() or output_path.is_symlink():
+        print("ERROR: Output already exists; choose a new path to preserve earlier evidence.", file=sys.stderr)
+        return 1
+
     try:
         finding = load_finding(args.finding_path)
     except FileNotFoundError as e:
@@ -47,10 +54,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR during processing: {type(e).__name__}: {e}", file=sys.stderr)
         return 3
 
-    output_path = args.output or args.finding_path.with_name(
-        args.finding_path.stem + "_checked" + args.finding_path.suffix
-    )
-    save_finding(annotated, output_path)
+    try:
+        save_finding(annotated, output_path)
+    except (OSError, ValueError) as e:
+        print(f"ERROR writing output: {e}", file=sys.stderr)
+        return 3
 
     if not args.quiet:
         check = annotated["hallucination_check"]

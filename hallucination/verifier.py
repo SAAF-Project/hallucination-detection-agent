@@ -77,14 +77,15 @@ def verify_claims(claims: list[Claim], rag_context: str) -> list[ClaimVerdict]:
             f"Verifier returned {len(parsed)} verdicts for {len(verifiable_claims)} claims."
         )
 
-    verdicts_by_claim: dict[str, ClaimVerdict] = {}
-    for claim_in, v in zip(verifiable_claims, parsed):
-        verdicts_by_claim[claim_in["claim"]] = _normalise_verdict(v, claim_in["claim"])
-
+    # Bind verdicts by position, not by claim text: repeated claims remain distinct.
+    normalised = iter(
+        _normalise_verdict(v, claim_in["claim"])
+        for claim_in, v in zip(verifiable_claims, parsed)
+    )
     out: list[ClaimVerdict] = []
     for c in claims:
-        if c["verifiable"] and c["claim"] in verdicts_by_claim:
-            out.append(verdicts_by_claim[c["claim"]])
+        if c["verifiable"]:
+            out.append(next(normalised))
         else:
             out.append(_unverified_skip(c, "Non-verifiable claim (skipped by extractor)."))
     return out
@@ -107,6 +108,8 @@ def _build_user_message(claims: list[Claim], rag_context: str) -> str:
 
 
 def _normalise_verdict(raw: dict, original_claim: str) -> ClaimVerdict:
+    if not isinstance(raw, dict):
+        raise ValueError("Each verifier result must be an object.")
     verdict = str(raw.get("verdict", "UNVERIFIED")).strip().upper()
     if verdict not in {"SUPPORTED", "UNVERIFIED", "LIKELY_HALLUCINATED"}:
         verdict = "UNVERIFIED"
@@ -116,7 +119,7 @@ def _normalise_verdict(raw: dict, original_claim: str) -> ClaimVerdict:
         confidence = "Low"
 
     return {
-        "claim": str(raw.get("claim", original_claim)).strip() or original_claim,
+        "claim": original_claim,
         "verdict": verdict,
         "confidence": confidence,
         "reason": str(raw.get("reason", "")).strip(),

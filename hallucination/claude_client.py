@@ -80,7 +80,7 @@ def call_with_cached_system(
         max_tokens: Max output tokens. Default 2048 (extractor/verifier return short JSON).
 
     Returns:
-        The text of the first content block in the response (plain string).
+        Complete text returned by a finished response (plain string).
 
     Raises:
         anthropic.APIError: Propagated from SDK on network / auth / rate errors.
@@ -97,7 +97,14 @@ def call_with_cached_system(
         ],
         messages=[{"role": "user", "content": user_message}],
     )
-    return response.content[0].text
+    if response.stop_reason != "end_turn":
+        raise ValueError("Model response did not finish; no assessment can be recorded.")
+    if not response.content or any(block.type != "text" for block in response.content):
+        raise ValueError("Model response must contain text only.")
+    text = "\n".join(block.text for block in response.content)
+    if not text.strip():
+        raise ValueError("Model response was empty.")
+    return text
 
 
 def load_prompt(prompt_path: str) -> str:

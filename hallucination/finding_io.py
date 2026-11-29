@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from .json_contract import loads
 
 
 REQUIRED_FIELDS = ("id", "title", "risk_rating", "observation", "recommendation")
@@ -33,11 +34,14 @@ def load_finding(path: Path) -> dict[str, Any]:
         raise FileNotFoundError(f"Finding file not found: {path}")
 
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         raise ValueError(f"Malformed JSON in {path}: {e}") from e
 
-    missing = [f for f in REQUIRED_FIELDS if f not in data]
+    if not isinstance(data, dict):
+        raise ValueError("Finding must be a JSON object.")
+    missing = [f for f in REQUIRED_FIELDS
+               if not isinstance(data.get(f), str) or not data[f].strip()]
     if missing:
         raise ValueError(f"Finding {path} missing required fields: {missing}")
 
@@ -52,10 +56,8 @@ def save_finding(finding: dict[str, Any], path: Path) -> None:
         path: Destination path. Parent directory created if missing.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(finding, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    with path.open("x", encoding="utf-8") as output:
+        output.write(json.dumps(finding, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
 
 def finding_text(finding: dict[str, Any]) -> str:

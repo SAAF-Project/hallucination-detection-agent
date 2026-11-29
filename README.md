@@ -12,14 +12,14 @@ Tools for the SAAF Track 5 mission: validate outputs from other tracks for accur
 
 - Python 3.10+
 - An **Anthropic API key** — this tool is BYOK (Bring Your Own Key). See [API Key Setup](#api-key-setup) below.
-- `pip install -r requirements.txt`
+- `pip install --require-hashes -r requirements.txt`
 
 ## Quickstart
 
 Run from the repository root:
 
 ```bash
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.txt
 export ANTHROPIC_API_KEY=...      # see API Key Setup
 python -m hallucination hallucination/dummy_data/sample_findings/F-0001.json
 ```
@@ -98,6 +98,10 @@ hallucination-detection-agent/
 - Only regulatory claims are checked. Internal policies, workpaper references and system names are skipped.
 - Clean findings can score MEDIUM because operational facts are not in the corpus. See `AUDIT-CRITERIA.md` section 5 for all known gaps.
 
+## Security notes
+
+The [SAAF organization security policy](https://github.com/SAAF-Project/.github/blob/main/SECURITY.md) applies, including private reporting and response commitments. The boundaries below add technical context.
+
 ## Guardrails
 
 The application code calls the Anthropic SDK, optionally connects to a configured ChromaDB server, and reads/writes local files. No shell-execution entry point is present in the current `hallucination/` modules. This source observation is not a sandbox or a proof about every dependency or network request. Dependencies are installed before running the agent.
@@ -110,8 +114,32 @@ The application code calls the Anthropic SDK, optionally connects to a configure
 ## Offline checks
 
 ```bash
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-These synthetic tests cover finding I/O, deterministic scoring, repository paths, missing-key handling and verification without usable evidence. PR CI runs them with no provider credentials on Python 3.10 and 3.12. They do not validate model accuracy, provider availability, data residency or the optional ChromaDB integration. Live evaluations remain separate.
+These synthetic tests cover finding I/O, deterministic scoring, repository paths, missing-key handling and verification without usable evidence, per-claim identity/order, incomplete model replies and the finding-to-annotation contract. PR CI runs them with no provider credentials on Python 3.10 and 3.12. They do not validate model accuracy, provider availability, data residency or the optional ChromaDB integration. Live evaluations remain separate.
+
+
+## Finding hand-off and evidence
+
+See [contract 1](docs/finding-handoff.md) for input/output, dependencies,
+exit codes, original contributions and rollback order. A successful process
+exit is not a clean finding: HIGH warnings also exit 0. LOW is not a human
+approval. No standalone producer/consumer integration has yet been verified.
+
+For a runnable synthetic chain, use
+`python -m pytest tests/test_pipeline_contract.py -q`. It writes temporary
+findings and a matching verdict log with fake model/retrieval responses and
+network access forbidden. This is distinct from the paid-model quickstart.
+
+The runtime and test locks are generated from `requirements.in` and
+`requirements-dev.in` using pip-tools 7.5.2 / pip 25.2 with `--generate-hashes`.
+CI installs both locks in separate environments and runs `pip check`. The
+optional ChromaDB backend remains outside these locks and is untested.
+`python-dotenv` was removed because the application never reads `.env` files.
+
+Pilot Check/Act work remains explicit in the contract: owner and licence,
+provider/region approval, live evaluations, retention/access controls and real
+producer/consumer tests. `building` / `confirmed: false` is deliberate; this
+follow-up does not declare an accepted owner or complete operational readiness.

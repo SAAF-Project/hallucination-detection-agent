@@ -1,0 +1,6 @@
+# Runtime uses the Anthropic SDK. No .env loader is used by the application.
+anthropic==0.97.0
+# Retain the documented Python 3.10 support across the SDK's broad dependency range.
+jiter==0.12.0
+# Required by AnyIO on Python 3.10; include on all lock-generation hosts.
+exceptiongroup==1.3.0
