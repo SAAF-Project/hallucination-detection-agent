@@ -110,6 +110,8 @@ def _build_user_message(claims: list[Claim], rag_context: str) -> str:
 def _normalise_verdict(raw: dict, original_claim: str) -> ClaimVerdict:
     if not isinstance(raw, dict):
         raise ValueError("Each verifier result must be an object.")
+    if "claim" in raw and raw["claim"] != original_claim:
+        raise ValueError("Verifier result does not match the selected claim position.")
     verdict = str(raw.get("verdict", "UNVERIFIED")).strip().upper()
     if verdict not in {"SUPPORTED", "UNVERIFIED", "LIKELY_HALLUCINATED"}:
         verdict = "UNVERIFIED"

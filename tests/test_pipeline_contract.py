@@ -75,14 +75,23 @@ def test_existing_output_is_rejected_before_provider_work(monkeypatch, tmp_path,
     assert source.read_bytes() == before
 
 
-def test_repeated_claims_keep_positions_and_model_cannot_rename_them(monkeypatch):
+def test_repeated_claims_keep_positions(monkeypatch):
     claim = {"claim": "Repeated input", "claim_type": "other", "verifiable": True}
     monkeypatch.setattr(verifier, "call_with_cached_system", lambda **kw: json.dumps([
-        {"claim": "Replacement", "verdict": "SUPPORTED", "confidence": "High"},
-        {"claim": "Replacement", "verdict": "UNVERIFIED", "confidence": "Low"}]))
+        {"claim": "Repeated input", "verdict": "SUPPORTED", "confidence": "High"},
+        {"claim": "Repeated input", "verdict": "UNVERIFIED", "confidence": "Low"}]))
     result = verifier.verify_claims([claim, claim], "Synthetic source")
     assert [v["verdict"] for v in result] == ["SUPPORTED", "UNVERIFIED"]
     assert [v["claim"] for v in result] == ["Repeated input", "Repeated input"]
+
+
+def test_reordered_model_claims_cannot_reassign_verdicts(monkeypatch):
+    claims = [{"claim": name, "claim_type": "other", "verifiable": True} for name in ("A", "B")]
+    monkeypatch.setattr(verifier, "call_with_cached_system", lambda **kw: json.dumps([
+        {"claim": "B", "verdict": "SUPPORTED", "confidence": "High"},
+        {"claim": "A", "verdict": "UNVERIFIED", "confidence": "Low"}]))
+    with pytest.raises(ValueError, match="claim position"):
+        verifier.verify_claims(claims, "Synthetic source")
 
 
 @pytest.mark.parametrize("response", [
