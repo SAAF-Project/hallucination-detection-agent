@@ -12,16 +12,19 @@ Tools for the SAAF Track 5 mission: validate outputs from other tracks for accur
 
 - Python 3.10+
 - An **Anthropic API key** — this tool is BYOK (Bring Your Own Key). See [API Key Setup](#api-key-setup) below.
-- `pip install -r requirements.txt`
+- `pip install --require-hashes -r requirements.txt`
 
 ## Quickstart
 
+Run from the repository root:
+
 ```bash
-cd tools/scripts/track-5
-cp .env.example .env              # then edit .env and paste your key
-pip install -r requirements.txt
-python -m hallucination dummy_data/sample_findings/F-0001.json
+pip install --require-hashes -r requirements.txt
+export ANTHROPIC_API_KEY=...      # see API Key Setup
+python -m hallucination hallucination/dummy_data/sample_findings/F-0001.json
 ```
+
+The command uses the hosted Anthropic API and may incur provider charges. Use the synthetic sample first and review the data boundary below before supplying other findings.
 
 ## API Key Setup
 
@@ -29,18 +32,13 @@ python -m hallucination dummy_data/sample_findings/F-0001.json
 
 The code reads `ANTHROPIC_API_KEY` from the environment. If missing, it fails fast with a clear error.
 
-Two ways to set it:
+Set it in the environment of the process that runs the agent, for example through your approved secrets manager. For a local terminal session:
 
-**Option A — `.env` file (recommended for local dev):**
-1. `cp .env.example .env`
-2. Edit `.env`, replace the placeholder with your real key (`sk-ant-...`).
-3. The file is already in `.gitignore` — it will never be committed.
-
-**Option B — shell environment variable:**
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY='your-own-key'
 ```
-Add to `~/.zshrc` or `~/.bashrc` to persist across sessions.
+
+A `.env` file is **not loaded by this code**. `.env.example` documents the variable name only; copying it to `.env` does not configure the process. The ignore rules reduce accidental staging but do not prevent a forced commit. Never put a real key in tracked files or command examples shared with others.
 
 ### Get a key
 
@@ -53,7 +51,7 @@ You (the adopting org) must supply your own `ANTHROPIC_API_KEY` via your secrets
 ## Folder layout
 
 ```
-tools/scripts/track-5/
+hallucination-detection-agent/
 ├── README.md                       This file
 ├── requirements.txt
 ├── .env.example                    Placeholder env file (safe to commit)
@@ -86,3 +84,62 @@ tools/scripts/track-5/
 | `401 Unauthorized` from the API | Invalid / expired key | Rotate at console.anthropic.com |
 | `429 Rate limit` | Too many calls in short window | Retry with back-off; batching reduces call count |
 | RAG returns no context for known terms | ChromaDB not running → fallback to markdown; markdown corpus missing file | Check `hallucination/dummy_data/mini_rag_corpus/` |
+
+## Model & data residency
+
+- **Models:** claim extraction uses one Anthropic request. Batched verification adds a request only when verifiable claims and non-empty retrieved context exist; SDK retries can add attempts. This is not a fixed two-request or cost guarantee. The model ids are set in `hallucination/claude_client.py` (`MODEL_EXTRACTOR`, `MODEL_VERIFIER`); see `hallucination/README.md`.
+- **Data sent:** the finding text and the claims extracted from it, plus the retrieved regulatory snippets, go to Anthropic under your own API key. The bundled markdown corpus and JSONL log are local. If `RAG_BACKEND=chromadb`, the retrieval query is also sent to `CHROMADB_HOST` / `CHROMADB_PORT` (defaults: localhost / 8000); failures fall back to the bundled markdown corpus.
+- TODO(owner): state the hosting region of the model calls, and whether an EU-hosted or local model option is supported or planned.
+
+## Limitations & human-review gate
+
+- The tool is a second pair of eyes, not a gate. A HIGH result is a warning: the original finding fields are preserved and a `hallucination_check` annotation is added; the auditor decides (`AUDIT-CRITERIA.md`, CO-3).
+- Verdicts are only as good as the regulatory corpus: ten hand-written markdown files in `hallucination/dummy_data/mini_rag_corpus/`.
+- Only regulatory claims are checked. Internal policies, workpaper references and system names are skipped.
+- Clean findings can score MEDIUM because operational facts are not in the corpus. See `AUDIT-CRITERIA.md` section 5 for all known gaps.
+
+## Security notes
+
+The [SAAF organization security policy](https://github.com/SAAF-Project/.github/blob/main/SECURITY.md) applies, including private reporting and response commitments. The boundaries below add technical context.
+
+## Guardrails
+
+The application code calls the Anthropic SDK, optionally connects to a configured ChromaDB server, and reads/writes local files. No shell-execution entry point is present in the current `hallucination/` modules. This source observation is not a sandbox or a proof about every dependency or network request. Dependencies are installed before running the agent.
+
+## Maintainer and licence
+
+- **Recorded contributor:** Jim / furyknl, as named in `AUDIT-CRITERIA.md`. Operational ownership and a contact channel still need confirmation; this document does not assign either.
+- **Licence:** no `LICENSE` file is present in this revision. The repository does not yet record an agreed licence decision.
+
+## Offline checks
+
+```bash
+python -m pip install --require-hashes -r requirements-dev.txt
+python -m pytest tests -q
+```
+
+These synthetic tests cover finding I/O, deterministic scoring, repository paths, missing-key handling and verification without usable evidence, per-claim identity/order, incomplete model replies and the finding-to-annotation contract. PR CI runs them with no provider credentials on Python 3.10 and 3.12. They do not validate model accuracy, provider availability, data residency or the optional ChromaDB integration. Live evaluations remain separate.
+
+
+## Finding hand-off and evidence
+
+See [contract 1](docs/finding-handoff.md) for input/output, dependencies,
+exit codes, original contributions and rollback order. A successful process
+exit is not a clean finding: HIGH warnings also exit 0. LOW is not a human
+approval. No standalone producer/consumer integration has yet been verified.
+
+For a runnable synthetic chain, use
+`python -m pytest tests/test_pipeline_contract.py -q`. It writes temporary
+findings and a matching verdict log with fake model/retrieval responses and
+network access forbidden. This is distinct from the paid-model quickstart.
+
+The runtime and test locks are generated from `requirements.in` and
+`requirements-dev.in` using pip-tools 7.5.2 / pip 25.2 with `--generate-hashes`.
+CI installs both locks in separate environments and runs `pip check`. The
+optional ChromaDB backend remains outside these locks and is untested.
+`python-dotenv` was removed because the application never reads `.env` files.
+
+Pilot Check/Act work remains explicit in the contract: owner and licence,
+provider/region approval, live evaluations, retention/access controls and real
+producer/consumer tests. `building` / `confirmed: false` is deliberate; this
+follow-up does not declare an accepted owner or complete operational readiness.

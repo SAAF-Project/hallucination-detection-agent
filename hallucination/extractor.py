@@ -15,6 +15,7 @@ import re
 from typing import TypedDict
 
 from .claude_client import MODEL_EXTRACTOR, call_with_cached_system, load_prompt
+from .json_contract import loads
 
 
 PROMPT_PATH = "prompts/audit-use-cases/hallucination-claim-extractor.md"
@@ -72,7 +73,7 @@ def _parse_json_array(text: str) -> list[dict]:
         raise ValueError(f"Expected a JSON array in response; got: {text[:200]!r}")
 
     try:
-        data = json.loads(text[start : end + 1])
+        data = loads(text[start : end + 1])
     except json.JSONDecodeError as e:
         raise ValueError(f"Response not valid JSON array: {e}\nRaw: {text[:500]!r}") from e
 
@@ -83,9 +84,15 @@ def _parse_json_array(text: str) -> list[dict]:
 
 
 def _normalise_claim(raw: dict) -> Claim:
-    """Coerce a raw dict to the Claim TypedDict shape with safe defaults."""
+    """Reject incomplete claims instead of treating missing fields as no evidence."""
+    if not isinstance(raw, dict):
+        raise ValueError("Each extracted claim must be an object.")
+    if not isinstance(raw.get("claim"), str) or not raw["claim"].strip():
+        raise ValueError("Each extracted claim needs non-empty text.")
+    if not isinstance(raw.get("verifiable"), bool):
+        raise ValueError("Each extracted claim needs an explicit boolean verifiable flag.")
     return {
         "claim": str(raw.get("claim", "")).strip(),
         "claim_type": str(raw.get("claim_type", "other")).strip() or "other",
-        "verifiable": bool(raw.get("verifiable", False)),
+        "verifiable": raw["verifiable"],
     }

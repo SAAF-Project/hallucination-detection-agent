@@ -58,7 +58,8 @@ def aggregate(claim_results: list[ClaimVerdict]) -> RiskAssessment:
         "warning": risk in ("HIGH", "MEDIUM"),
         "flagged_claims": flagged,
         "unverified_claims": unverified,
-        "summary": _summary_sentence(risk, flagged, unverified, len(claim_results)),
+        "summary": _summary_sentence(risk, flagged, unverified, len(claim_results),
+                                     all(v["verdict"] == "SUPPORTED" for v in claim_results)),
     }
 
 
@@ -67,6 +68,7 @@ def _summary_sentence(
     flagged: list[ClaimVerdict],
     unverified: list[ClaimVerdict],
     total: int,
+    all_supported: bool,
 ) -> str:
     if risk == "HIGH":
         first = flagged[0]["claim"] if flagged else ""
@@ -76,4 +78,8 @@ def _summary_sentence(
         return f"MEDIUM risk: {len(unverified)} unverified claims of {total}. Auditor review recommended."
     if total == 0:
         return "LOW risk: no verifiable factual claims detected in finding."
-    return f"LOW risk: all {total} claims supported by regulatory context."
+    if unverified:
+        return f"LOW risk under the configured threshold: {len(unverified)} of {total} claims remain unverified. LOW is not a clearance."
+    if all_supported:
+        return f"LOW risk: all {total} claims supported by regulatory context."
+    return f"LOW risk under the configured threshold for {total} claims. Review individual verdicts; LOW is not a clearance."
