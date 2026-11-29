@@ -9,7 +9,7 @@
 | **Caching** | System prompt cached with `cache_control: {"type": "ephemeral"}`. RAG context is NOT cached (varies per call). |
 | **Version** | 1.0 |
 | **Related** | [hallucination-claim-extractor.md](./hallucination-claim-extractor.md) (previous step) |
-| **Consumed by** | [tools/scripts/track-5/hallucination/verifier.py](../../tools/scripts/track-5/hallucination/verifier.py) |
+| **Consumed by** | [hallucination/verifier.py](../../hallucination/verifier.py) |
 
 ---
 
