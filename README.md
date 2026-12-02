@@ -2,11 +2,40 @@
 
 Tools for the SAAF Track 5 mission: validate outputs from other tracks for accuracy, security, and auditor-defensibility.
 
-## What's here
+## What it does
+
+The verifier extracts checkable claims from a single audit finding and compares
+them with retrieved regulatory passages. It records claim verdicts for the
+auditor who reviews the finding.
+
 
 | Tool | Purpose | Status |
 |---|---|---|
 | [`hallucination/`](./hallucination/) | Claim-extract → RAG-verify pipeline. Flags unsupported or hallucinated claims in AI-generated audit findings. | Built at Hackathon 3 |
+
+## Input and output
+
+Supply a finding JSON object with `id`, `title`, `risk_rating`, `observation` and
+`recommendation`. The original file and finding fields are preserved. A
+completed check writes a new `_checked.json` file, or the path selected with
+`--output`, with a `hallucination_check` annotation. The run also appends its
+verdict to a local JSONL log.
+
+Inspect `overall_risk`, `warning` and the claim verdicts before passing the
+finding on. A completed HIGH warning can exit 0. An incomplete model reply
+exits 3 before a checked output or verdict log entry is published. A later
+output-write failure may leave a verdict log entry and also exits 3.
+
+## Offline demo
+
+```bash
+python -m pip install --require-hashes -r requirements-dev.txt
+python -m pytest tests/test_pipeline_contract.py -q
+```
+
+The tests use temporary synthetic findings and fake retrieval and model
+responses. They block network access and verify that the input stays intact
+and the annotation matches the verdict log.
 
 ## Prerequisites
 
@@ -16,11 +45,10 @@ Tools for the SAAF Track 5 mission: validate outputs from other tracks for accur
 
 ## Quickstart
 
-Run from the repository root:
+Set the key as described in [API Key Setup](#api-key-setup), then run from the repository root:
 
 ```bash
 pip install --require-hashes -r requirements.txt
-export ANTHROPIC_API_KEY=...      # see API Key Setup
 python -m hallucination hallucination/dummy_data/sample_findings/F-0001.json
 ```
 
@@ -89,7 +117,7 @@ hallucination-detection-agent/
 
 - **Models:** claim extraction uses one Anthropic request. Batched verification adds a request only when verifiable claims and non-empty retrieved context exist; SDK retries can add attempts. This is not a fixed two-request or cost guarantee. The model ids are set in `hallucination/claude_client.py` (`MODEL_EXTRACTOR`, `MODEL_VERIFIER`); see `hallucination/README.md`.
 - **Data sent:** the finding text and the claims extracted from it, plus the retrieved regulatory snippets, go to Anthropic under your own API key. The bundled markdown corpus and JSONL log are local. If `RAG_BACKEND=chromadb`, the retrieval query is also sent to `CHROMADB_HOST` / `CHROMADB_PORT` (defaults: localhost / 8000); failures fall back to the bundled markdown corpus.
-- TODO(owner): state the hosting region of the model calls, and whether an EU-hosted or local model option is supported or planned.
+- Provider processing region and a local-model route remain unverified. Confirm the processing region before using real findings.
 
 ## Limitations & human-review gate
 
@@ -126,12 +154,12 @@ These synthetic tests cover finding I/O, deterministic scoring, repository paths
 See [contract 1](docs/finding-handoff.md) for input/output, dependencies,
 exit codes, original contributions and rollback order. A successful process
 exit is not a clean finding: HIGH warnings also exit 0. LOW is not a human
-approval. No standalone producer/consumer integration has yet been verified.
+approval. The verifier reads one finding object. The separate
+[Compliance Report Generator export](https://github.com/SAAF-Project/Compliance-Report-Generator/pull/87)
+can split a supported report into individual findings. Pilot work still
+includes a live hand-off and deciding how warnings reach the Track 4 Word draft.
 
-For a runnable synthetic chain, use
-`python -m pytest tests/test_pipeline_contract.py -q`. It writes temporary
-findings and a matching verdict log with fake model/retrieval responses and
-network access forbidden. This is distinct from the paid-model quickstart.
+The [offline demo](#offline-demo) exercises the finding-to-annotation contract.
 
 The runtime and test locks are generated from `requirements.in` and
 `requirements-dev.in` using pip-tools 7.5.2 / pip 25.2 with `--generate-hashes`.
