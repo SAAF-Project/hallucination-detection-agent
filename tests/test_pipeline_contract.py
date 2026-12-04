@@ -1,7 +1,9 @@
 """Synthetic finding -> verification -> consumer contract, with no provider calls."""
 import copy
+from hashlib import sha256
 import json
 from types import SimpleNamespace
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import pytest
 
@@ -73,6 +75,66 @@ def test_existing_output_is_rejected_before_provider_work(monkeypatch, tmp_path,
     monkeypatch.setattr(cli, "check_finding", lambda *a: pytest.fail("must not run"))
     assert cli.main([str(source), "--output", str(source)]) == 1
     assert source.read_bytes() == before
+
+
+def report_bundle(tmp_path, finding, case):
+    source = json.dumps(finding).encode()
+    finding_path = f"findings/{finding['id']}.json"
+    entry = {
+        "id": finding["id"], "path": finding_path, "finding_sha256": sha256(source).hexdigest(),
+        "source_pointers": ["/gap_risk_summary/critical_gaps/0"], "evidence_references_status": "not_supplied",
+    }
+    if case == "older-manifest":
+        entry.pop("finding_sha256")
+    if case == "different-id":
+        source = json.dumps({**finding, "id": "F-88"}).encode()
+        entry["finding_sha256"] = sha256(source).hexdigest()
+    manifest = json.dumps({
+        "version": 1, "source_report_sha256": sha256(b"Synthetic saved report").hexdigest(),
+        "findings": [entry], "review_status": "pending_human_review", "verification_status": "not_assessed",
+    }).encode()
+    archive_path = tmp_path / "handoff.zip"
+    compression = ZIP_DEFLATED if case == "incompatible-compression" else ZIP_STORED
+    with ZipFile(archive_path, "w", compression=compression) as archive:
+        archive.writestr("provenance.json", manifest)
+        archive.writestr(finding_path, source + b"\n" if case == "changed-finding" else source)
+        if case == "unlisted-file":
+            archive.writestr("notes.json", b"{}")
+    return archive_path, manifest, entry
+
+
+def test_report_handoff_cli_preserves_source_fields_and_records_selected_input(monkeypatch, tmp_path, finding):
+    log = fake_pipeline(monkeypatch, tmp_path)
+    archive, manifest, entry = report_bundle(tmp_path, finding, "valid")
+    before = archive.read_bytes()
+    digest = sha256(manifest).hexdigest()
+    assert cli.main(["--report-handoff", str(archive), "--manifest-sha256", digest,
+                     "--finding-id", finding["id"], "--quiet"]) == 0
+    result = json.loads((tmp_path / f"{finding['id']}_checked.json").read_bytes())
+    assert {key: value for key, value in result.items() if key != "hallucination_check"} == finding
+    binding = result["hallucination_check"]["input_handoff"]
+    assert binding["manifest_sha256"] == digest
+    assert binding["finding_sha256"] == entry["finding_sha256"]
+    assert binding["source_report_sha256"] == json.loads(manifest)["source_report_sha256"]
+    assert binding["report_pointers"] == entry["source_pointers"]
+    assert binding["producer_review_status"] == "pending_human_review"
+    assert binding["producer_verification_status"] == "not_assessed"
+    assert json.loads(log.read_bytes())["input_handoff"] == binding
+    assert archive.read_bytes() == before
+
+
+@pytest.mark.parametrize("case", [
+    "changed-finding", "wrong-manifest", "different-id", "older-manifest", "unlisted-file",
+    "incompatible-compression",
+])
+def test_report_handoff_refuses_unbound_input_before_model_or_output(monkeypatch, tmp_path, finding, case):
+    monkeypatch.setattr(cli, "check_finding", lambda *a, **k: pytest.fail("unbound source reached verifier"))
+    archive, manifest, _ = report_bundle(tmp_path, finding, case)
+    digest = "0" * 64 if case == "wrong-manifest" else sha256(manifest).hexdigest()
+    output = tmp_path / "annotated.json"
+    assert cli.main(["--report-handoff", str(archive), "--manifest-sha256", digest,
+                     "--finding-id", finding["id"], "--output", str(output)]) == 1
+    assert not output.exists()
 
 
 def test_repeated_claims_keep_positions(monkeypatch):

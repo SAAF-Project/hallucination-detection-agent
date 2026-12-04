@@ -26,6 +26,32 @@ finding on. A completed HIGH warning can exit 0. An incomplete model reply
 exits 3 before a checked output or verdict log entry is published. A later
 output-write failure may leave a verdict log entry and also exits 3.
 
+### Optional saved-report handoff
+
+The verifier can read one finding from a Compliance Report Generator ZIP.
+Obtain the SHA-256 of `provenance.json` through the approved evidence channel
+before using the handoff.
+
+```bash
+python -m hallucination --report-handoff findings.zip --manifest-sha256 APPROVED_DIGEST --finding-id F-01
+```
+
+The CLI checks the manifest and selected finding's bytes before analysis. It
+records the selected digests, report pointers and producer status in the
+annotation and log. It does not extract the archive to disk. The supported ZIP
+uses uncompressed members, as emitted by the generator. The archive limit is
+128 MiB and the manifest and selected finding are limited to 8 MiB each.
+For an older bundle without finding digests, export again from the saved report
+using the matching generator revision. The normal raw JSON input remains available.
+
+The report digest and pointers are producer provenance. Review the original
+report and source material separately. A verified transfer does not approve the
+finding. The advisory execution still requires the approved provider and data
+scope described below.
+
+AI assisted with the optional handoff in preparation for the SAAF symposium on
+8 December 2026.
+
 ## Offline demo
 
 ```bash

@@ -26,7 +26,7 @@ from .verifier import verify_claims
 LOG_PATH = REPO_ROOT / "outputs" / "logs" / "hallucination-checks.jsonl"
 
 
-def check_finding(finding: dict[str, Any]) -> dict[str, Any]:
+def check_finding(finding: dict[str, Any], *, input_handoff: dict[str, Any] | None = None) -> dict[str, Any]:
     """Run the full hallucination-detection pipeline on one finding.
 
     Args:
@@ -60,6 +60,8 @@ def check_finding(finding: dict[str, Any]) -> dict[str, Any]:
         "rag_backend": "chromadb" if _rag_backend_is_chromadb() else "markdown",
         **assessment,
     }
+    if input_handoff is not None:
+        annotated["hallucination_check"]["input_handoff"] = copy.deepcopy(input_handoff)
 
     _append_log(str(finding.get("id", "unknown")), annotated["hallucination_check"], len(claims))
     return annotated
@@ -78,6 +80,8 @@ def _append_log(finding_id: str, check: dict[str, Any], claims_total: int) -> No
         "model": check["model"],
         "verdicts": check["verdicts"],
     }
+    if "input_handoff" in check:
+        line["input_handoff"] = check["input_handoff"]
     with LOG_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
 

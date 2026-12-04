@@ -33,17 +33,21 @@ def load_finding(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(f"Finding file not found: {path}")
 
+    return parse_finding(path.read_text(encoding="utf-8"), str(path))
+
+
+def parse_finding(text: str, source: str) -> dict[str, Any]:
     try:
-        data = loads(path.read_text(encoding="utf-8"))
+        data = loads(text)
     except json.JSONDecodeError as e:
-        raise ValueError(f"Malformed JSON in {path}: {e}") from e
+        raise ValueError(f"Malformed JSON in {source}: {e}") from e
 
     if not isinstance(data, dict):
         raise ValueError("Finding must be a JSON object.")
     missing = [f for f in REQUIRED_FIELDS
                if not isinstance(data.get(f), str) or not data[f].strip()]
     if missing:
-        raise ValueError(f"Finding {path} missing required fields: {missing}")
+        raise ValueError(f"Finding {source} missing required fields: {missing}")
 
     return data
 
