@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .annotator import check_finding
 from .finding_io import load_finding, save_finding
+from .report_handoff import FINDING_ID, load_report_finding
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,24 +30,32 @@ def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    output_path = args.output or args.finding_path.with_name(
-        args.finding_path.stem + "_checked" + args.finding_path.suffix
-    )
+    if args.report_handoff is not None:
+        if not args.manifest_sha256 or not FINDING_ID.fullmatch(args.finding_id or ""):
+            parser.error("--report-handoff requires --manifest-sha256 and --finding-id such as F-01")
+        output_path = args.output or args.report_handoff.with_name(f"{args.finding_id}_checked.json")
+    else:
+        if args.manifest_sha256 is not None or args.finding_id is not None:
+            parser.error("--manifest-sha256 and --finding-id require --report-handoff")
+        output_path = args.output or args.finding_path.with_name(
+            args.finding_path.stem + "_checked" + args.finding_path.suffix
+        )
     if output_path.exists() or output_path.is_symlink():
         print("ERROR: Output already exists; choose a new path to preserve earlier evidence.", file=sys.stderr)
         return 1
 
     try:
-        finding = load_finding(args.finding_path)
-    except FileNotFoundError as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        return 1
-    except ValueError as e:
+        handoff = None
+        if args.report_handoff is not None:
+            finding, handoff = load_report_finding(args.report_handoff, args.manifest_sha256, args.finding_id)
+        else:
+            finding = load_finding(args.finding_path)
+    except (OSError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
     try:
-        annotated = check_finding(finding)
+        annotated = check_finding(finding, input_handoff=handoff)
     except EnvironmentError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
@@ -78,7 +87,11 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="python -m hallucination",
         description="Run hallucination detection on a SAAF audit finding.",
     )
-    parser.add_argument("finding_path", type=Path, help="Path to a finding JSON file.")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("finding_path", nargs="?", type=Path, help="Path to a finding JSON file.")
+    source.add_argument("--report-handoff", type=Path, help="Path to a saved-report finding bundle.")
+    parser.add_argument("--manifest-sha256", help="SHA-256 of provenance.json from the approved evidence channel.")
+    parser.add_argument("--finding-id", help="Finding to check from the report handoff.")
     parser.add_argument(
         "--output", "-o", type=Path, default=None,
         help="Where to write the annotated finding. Default: <input>_checked.json next to input.",

@@ -21,5 +21,13 @@ mandate:
     - action: treat_incomplete_model_response_as_complete
       rationale: Truncated, malformed or count-mismatched responses fail without a success output.
   trusted_inputs: [reviewed_code_and_configuration, caller_selected_finding_identity]
+  data_handoffs:
+    - format: saaf.crg.report-handoff/v1
+      direction: input
+      peer: SAAF-Project/Compliance-Report-Generator
+      required: false
+      cli_flag: --report-handoff
+      companion_input: approved_provenance_json_sha256
+      source_binding: ["findings[].finding_sha256"]
   human_approval_required_for: [provider spending and data scope, corpus suitability and normative interpretation, final finding acceptance and onward sharing]
   evidence_policy: Preserve input values and claim order; output and log retain each verdict. Offline tests are synthetic; model accuracy, runtime access control, cost limits and immutable logging remain unassessed. The manifest declares intent rather than a runtime sandbox.

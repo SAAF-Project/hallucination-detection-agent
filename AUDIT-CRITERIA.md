@@ -47,6 +47,7 @@ The agent is a post-processing check for AI-generated audit findings. It takes o
 **CO-4**
 - Given one run, exactly one line is appended to `outputs/logs/hallucination-checks.jsonl` with finding id, timestamp, claim count, verdicts and overall risk.
 - Given a verdict in the annotated finding, the same verdict with the same reason is present in the log line.
+- [code] Given a saved-report ZIP and the separately approved manifest SHA-256, verify the manifest and exact selected finding before provider work. Record the input digests, report pointers and original draft status in the annotation and log. An older or mismatched manifest or finding produces no successful result.
 
 **CO-5**
 - Given no `ANTHROPIC_API_KEY` in the environment, the agent exits with a clear error before any network call.
