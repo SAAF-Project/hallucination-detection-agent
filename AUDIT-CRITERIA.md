@@ -107,7 +107,7 @@ Existing CO IDs and deterministic risk thresholds are unchanged.
 | CO-5 | [code] | Offline tests forbid sockets and missing-key tests fail before a client call | Tests do not prove a single outbound host; ChromaDB is a separately configured destination |
 | CO-1/CO-4 incomplete | [code] | Truncated provider reply, invalid/ambiguous extraction JSON and wrong verdict count reject without successful output/log | A completed but substantively wrong model reply still requires evaluation |
 
-Check/Act tasks: accept owner/licence; approve model/region/corpus and budget;
+Check/Act tasks: confirm ownership and rights outside [LICENSE](LICENSE), approve model/region/corpus and budget;
 run fixed-set provider evaluations; test actual upstream/downstream revisions;
 validate full finding schema, actual retrieval-backend provenance, retention,
 backup and replay. The current `rag_backend` label reflects configuration and

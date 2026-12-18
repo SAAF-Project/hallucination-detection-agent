@@ -137,7 +137,7 @@ The application code calls the Anthropic SDK, optionally connects to a configure
 ## Maintainer and licence
 
 - **Recorded contributor:** Jim / furyknl, as named in `AUDIT-CRITERIA.md`. Operational ownership and a contact channel still need confirmation; this document does not assign either.
-- **Licence:** no `LICENSE` file is present in this revision. The repository does not yet record an agreed licence decision.
+- **Licence:** The [MIT licence](LICENSE) covers Mathijs Schouten’s own contributions. Other authors retain their rights.
 
 ## Offline checks
 
@@ -167,7 +167,7 @@ CI installs both locks in separate environments and runs `pip check`. The
 optional ChromaDB backend remains outside these locks and is untested.
 `python-dotenv` was removed because the application never reads `.env` files.
 
-Pilot Check/Act work remains explicit in the contract: owner and licence,
+Pilot Check/Act work remains explicit in the contract: ownership and remaining reuse rights,
 provider/region approval, live evaluations, retention/access controls and real
 producer/consumer tests. `building` / `confirmed: false` is deliberate; this
 follow-up does not declare an accepted owner or complete operational readiness.
