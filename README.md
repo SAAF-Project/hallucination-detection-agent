@@ -137,7 +137,7 @@ The application code calls the Anthropic SDK, optionally connects to a configure
 ## Maintainer and licence
 
 - **Recorded contributor:** Jim / furyknl, as named in `AUDIT-CRITERIA.md`. Operational ownership and a contact channel still need confirmation; this document does not assign either.
-- **Licence:** The [MIT licence](LICENSE) covers Mathijs Schouten’s own contributions. Other authors retain their rights.
+- **Licence:** SAAF uses the [MIT licence](LICENSE) for its original work. See [coverage and exceptions](NOTICE.md) for the contributions covered here. Other authors retain their rights.
 
 ## Offline checks
 
